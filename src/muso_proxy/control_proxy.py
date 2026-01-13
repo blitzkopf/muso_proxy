@@ -55,6 +55,9 @@ class IdMapping:
 class ControlProxy:
     """Proxy that multiplexes multiple clients to a single Muso connection."""
 
+    # Heartbeat interval in seconds (Muso default timeout is 20s)
+    HEARTBEAT_INTERVAL = 8
+
     def __init__(self, config: Config):
         self.config = config
         self.clients: dict[int, Client] = {}
@@ -76,6 +79,7 @@ class ControlProxy:
         # Tasks
         self._upstream_task: asyncio.Task | None = None
         self._server_task: asyncio.Task | None = None
+        self._heartbeat_task: asyncio.Task | None = None
 
     async def start(self) -> None:
         """Start the control proxy."""
@@ -129,11 +133,25 @@ class ControlProxy:
                     self.config.muso_ip, self.config.muso_control_port
                 )
                 _LOG.info("Connected to Muso")
-                self.upstream_connected.set()
                 backoff = 1
 
+                # Initialize the connection
+                await self._initialize_upstream()
+                self.upstream_connected.set()
+
+                # Start heartbeat task
+                self._heartbeat_task = asyncio.create_task(self._heartbeat_loop())
+
                 # Read from upstream and route messages
-                await self._read_upstream()
+                try:
+                    await self._read_upstream()
+                finally:
+                    if self._heartbeat_task:
+                        self._heartbeat_task.cancel()
+                        try:
+                            await self._heartbeat_task
+                        except asyncio.CancelledError:
+                            pass
 
             except ConnectionRefusedError:
                 _LOG.warning(f"Connection refused by Muso, retrying in {backoff}s")
@@ -160,6 +178,57 @@ class ControlProxy:
                 pass
             self.upstream_writer = None
             self.upstream_reader = None
+
+    async def _send_upstream_raw(self, data: str) -> None:
+        """Send raw data to upstream Muso."""
+        async with self.upstream_lock:
+            if self.upstream_writer:
+                self.upstream_writer.write(data.encode("utf-8"))
+                await self.upstream_writer.drain()
+
+    async def _send_proxy_command(self, name: str, payload: str = "") -> None:
+        """Send a command from the proxy itself (not from a client)."""
+        cmd_id = str(self.next_proxy_id)
+        self.next_proxy_id += 1
+
+        if payload:
+            cmd = f"<command><name>{name}</name><id>{cmd_id}</id>{payload}</command>"
+        else:
+            cmd = f"<command><name>{name}</name><id>{cmd_id}</id></command>"
+
+        _LOG.debug(f"Proxy sending: {cmd}")
+        await self._send_upstream_raw(cmd)
+
+    async def _initialize_upstream(self) -> None:
+        """Initialize the upstream connection with required handshake."""
+        _LOG.info("Initializing upstream connection...")
+
+        # Request API version (required to enable NVM commands)
+        await self._send_proxy_command(
+            "RequestAPIVersion",
+            "<map><item><name>module</name><string>NAIM</string></item>"
+            "<item><name>version</name><string>1</string></item></map>"
+        )
+
+        # Set heartbeat timeout on the Muso
+        await self._send_proxy_command(
+            "SetHeartbeatTimeout",
+            "<map><item><name>timeout</name><int>15</int></item></map>"
+        )
+
+        _LOG.info("Upstream initialization complete")
+
+    async def _heartbeat_loop(self) -> None:
+        """Send periodic heartbeats to keep the upstream connection alive."""
+        _LOG.info(f"Starting heartbeat loop (interval: {self.HEARTBEAT_INTERVAL}s)")
+        try:
+            while True:
+                await asyncio.sleep(self.HEARTBEAT_INTERVAL)
+                _LOG.debug("Sending heartbeat Ping")
+                await self._send_proxy_command("Ping")
+        except asyncio.CancelledError:
+            _LOG.debug("Heartbeat loop cancelled")
+            raise
 
     async def _read_upstream(self) -> None:
         """Read messages from upstream Muso and route them."""
