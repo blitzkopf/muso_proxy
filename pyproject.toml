@@ -1,0 +1,19 @@
+[project]
+name = "muso-proxy"
+version = "0.1.0"
+description = "Proxy server for Naim Muso allowing multiple control connections"
+readme = "README.md"
+authors = [
+    { name = "Yngvi Thor Sigurjonsson", email = "blitzkopf@gmail.com" }
+]
+requires-python = ">=3.11"
+dependencies = [
+    "aiohttp>=3.9",
+]
+
+[project.scripts]
+muso-proxy = "muso_proxy:main"
+
+[build-system]
+requires = ["uv_build>=0.9.17,<0.10.0"]
+build-backend = "uv_build"
