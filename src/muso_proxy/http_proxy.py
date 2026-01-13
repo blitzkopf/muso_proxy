@@ -19,16 +19,40 @@ DESCRIPTION_XML_TEMPLATE = """<?xml version="1.0" encoding="utf-8"?>
     <minor>0</minor>
   </specVersion>
   <device>
+    <dlna:X_DLNADOC xmlns:dlna="urn:schemas-dlna-org:device-1-0">DMR-1.50</dlna:X_DLNADOC>
     <deviceType>urn:schemas-upnp-org:device:MediaRenderer:1</deviceType>
     <friendlyName>{friendly_name}</friendlyName>
-    <manufacturer>Naim Audio (Proxied)</manufacturer>
-    <manufacturerURL>http://www.naimaudio.com/</manufacturerURL>
-    <modelDescription>Naim Mu-so Proxy</modelDescription>
-    <modelName>Mu-so Proxy</modelName>
-    <modelNumber>1</modelNumber>
-    <modelURL>http://www.naimaudio.com/</modelURL>
+    <manufacturer>Naim Audio Ltd.</manufacturer>
+    <manufacturerURL>http://www.naimaudio.com</manufacturerURL>
+    <modelDescription>Naim Mu-so all-in-one audio player (Proxied)</modelDescription>
+    <modelName>Mu-so</modelName>
+    <modelNumber>20-004-0007</modelNumber>
+    <modelURL>https://www.naimaudio.com/mu-so</modelURL>
     <serialNumber>PROXY-001</serialNumber>
     <UDN>{udn}</UDN>
+    <iconList>
+      <icon>
+        <mimetype>image/jpeg</mimetype>
+        <width>48</width>
+        <height>48</height>
+        <depth>24</depth>
+        <url>/BCO_device_lrg_icon.jpg</url>
+      </icon>
+      <icon>
+        <mimetype>image/png</mimetype>
+        <width>120</width>
+        <height>120</height>
+        <depth>24</depth>
+        <url>/BCO_device_sm_icon.png</url>
+      </icon>
+      <icon>
+        <mimetype>image/png</mimetype>
+        <width>48</width>
+        <height>48</height>
+        <depth>24</depth>
+        <url>/BCO_device_lrg_icon.png</url>
+      </icon>
+    </iconList>
     <serviceList>
       <service>
         <serviceType>urn:schemas-upnp-org:service:RenderingControl:1</serviceType>
